@@ -27,6 +27,7 @@ public:
 
 private:
     void disposer();
+    void refleter();
     void dessinerPlateau(sf::RenderTarget& cible) const;
     Demande executer(int action);
 

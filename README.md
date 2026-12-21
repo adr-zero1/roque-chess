@@ -1,10 +1,13 @@
 # Échecs
 
-Un jeu d'échecs en C++20 avec SFML 3 : à deux joueurs ou contre l'ordinateur.
+Un jeu d'échecs en C++20 avec SFML 3 : à deux joueurs ou contre l'ordinateur,
+en français, en anglais et en arabe.
 
 ![Partie en cours](docs/partie.jpg)
 
 ![Menu](docs/menu.jpg)
+
+![Menu en arabe](docs/menu_arabe.jpg)
 
 ## Ce qu'il faut pour chaque système
 
@@ -93,10 +96,16 @@ le dossier `build` et recompilez.
 | Retourner le plateau | bouton Retourner | `F` |
 | Nouvelle partie | bouton Nouvelle partie | `N` |
 | Couper / activer le son | bouton Son | `M` |
+| Changer de langue | boutons FR, EN, عربي du menu | `L`, même pendant une partie |
 | Désélectionner, fermer une fenêtre, menu | | `Échap` |
 | Parcourir l'historique | molette sur la liste | |
 
 Contre l'ordinateur, « Annuler » reprend votre coup et sa réponse.
+
+## Langues
+
+Le jeu existe en français, en anglais et en arabe. En arabe, l'écran se lit de droite à gauche, mais le
+plateau garde son sens normal. Le jeu retient la langue choisie pour la prochaine fois.
 
 ## Règles
 
@@ -106,7 +115,8 @@ La partie est nulle en cas de pat, de triple répétition ou de matériel insuff
 **La règle des 50 coups est volontairement absente.** Au temps, la partie est nulle si
 l'adversaire n'a plus que son roi.
 
-La notation est française : R (roi), D (dame), T (tour), F (fou), C (cavalier).
+La notation suit la langue : R, D, T, F, C en français ; K, Q, R, B, N en anglais et en arabe
+(roi, dame, tour, fou, cavalier).
 
 ## Ordinateur
 
@@ -135,8 +145,8 @@ quand chaque joueur a joué son premier coup.
 
 - `src/moteur/` : règles du jeu, sans aucune dépendance
 - `src/ia/` : minimax avec élagage alpha-bêta, et temps de réflexion
-- `src/interface/` : menu, plateau, sons, fenêtre (SFML)
-- `tests/` : tests du moteur, de l'IA et de l'interface
+- `src/interface/` : menu, plateau, sons, fenêtre (SFML) ; textes traduits dans `Langue.cpp`
+- `tests/` : tests du moteur, de l'IA, de l'interface et des langues
 - `assets/` : pièces, bois, sons et polices (voir `assets/LICENCES.md`)
 - `outils/` : scripts qui ont servi à fabriquer les images
 
@@ -154,7 +164,8 @@ Sur Windows :
 ctest --test-dir build -C Release -j4 --output-on-failure
 ```
 
-Le test d'interface enregistre des captures dans `build/captures`.
+Les tests d'interface et de langues enregistrent des captures dans `build/captures` et
+`build/captures_langues`.
 
 ## Licence
 

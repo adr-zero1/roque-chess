@@ -82,8 +82,8 @@ void EcranJeu::disposer() {
                             StyleBouton style = StyleBouton::Discret) {
         boutons_.push_back({action, {position, dimension}, libelle, actif, false, style});
     };
-    const std::string son = ressources_.muet() ? "Son coupé" : "Son activé";
-    const float largeurSon = 92.f * s, hStatut = 36.f * s, hJoueur = 66.f * s, hBouton = 42.f * s;
+    const std::string son = ressources_.texte(ressources_.muet() ? Texte::SonCoupe : Texte::SonActive);
+    const float largeurSon = 100.f * s, hStatut = 36.f * s, hJoueur = 66.f * s, hBouton = 42.f * s;
 
     if (empile) {
         const float total = bloc + 16.f * s + 244.f * s;
@@ -100,10 +100,10 @@ void EcranJeu::disposer() {
         zoneHistorique_ = {{x + gauche + 14.f * s, y}, {bloc - gauche - 14.f * s, 2.f * hJoueur + ecart}};
         y += 2.f * hJoueur + ecart + 14.f * s;
         const float l = (bloc - 3.f * ecart) / 4.f;
-        bouton(Annuler, {x, y}, {l, hBouton}, "Annuler", annulationPossible());
-        bouton(Retourner, {x + l + ecart, y}, {l, hBouton}, "Retourner");
-        bouton(Nouvelle, {x + 2.f * (l + ecart), y}, {l, hBouton}, "Nouvelle partie");
-        bouton(Menu, {x + 3.f * (l + ecart), y}, {l, hBouton}, "Menu");
+        bouton(Annuler, {x, y}, {l, hBouton}, ressources_.texte(Texte::Annuler), annulationPossible());
+        bouton(Retourner, {x + l + ecart, y}, {l, hBouton}, ressources_.texte(Texte::Retourner));
+        bouton(Nouvelle, {x + 2.f * (l + ecart), y}, {l, hBouton}, ressources_.texte(Texte::NouvellePartie));
+        bouton(Menu, {x + 3.f * (l + ecart), y}, {l, hBouton}, ressources_.texte(Texte::Menu));
     } else {
         const float l = 304.f * s, hauteur = std::max(bloc, std::min(taille_.y - 40.f * s, 470.f * s));
         const float gauche = std::round((taille_.x - bloc - 28.f * s - l) / 2.f);
@@ -117,19 +117,31 @@ void EcranJeu::disposer() {
         y += hJoueur + ecart;
         const float moitie = (l - ecart) / 2.f;
         float bas = haut + hauteur - hBouton;
-        bouton(Nouvelle, {x, bas}, {moitie, hBouton}, "Nouvelle partie");
-        bouton(Menu, {x + moitie + ecart, bas}, {moitie, hBouton}, "Menu");
+        bouton(Nouvelle, {x, bas}, {moitie, hBouton}, ressources_.texte(Texte::NouvellePartie));
+        bouton(Menu, {x + moitie + ecart, bas}, {moitie, hBouton}, ressources_.texte(Texte::Menu));
         bas -= hBouton + ecart;
-        bouton(Annuler, {x, bas}, {moitie, hBouton}, "Annuler", annulationPossible());
-        bouton(Retourner, {x + moitie + ecart, bas}, {moitie, hBouton}, "Retourner");
+        bouton(Annuler, {x, bas}, {moitie, hBouton}, ressources_.texte(Texte::Annuler), annulationPossible());
+        bouton(Retourner, {x + moitie + ecart, bas}, {moitie, hBouton}, ressources_.texte(Texte::Retourner));
         bas -= 14.f * s + hJoueur;
         zoneBas_ = {{x, bas}, {l, hJoueur}};
         bas -= ecart;
         zoneHistorique_ = {{x, y}, {l, std::max(0.f, bas - y)}};
     }
+    if (ressources_.droiteAGauche()) refleter();
     defilement_ = std::clamp(defilement_, 0.f, defilementMax());
 
     disposerModale();
+}
+
+void EcranJeu::refleter() {
+    const auto miroir = [&](sf::FloatRect& zone) {
+        zone.position.x = taille_.x - zone.position.x - zone.size.x;
+    };
+    for (Bouton& b : boutons_)
+        miroir(b.zone);
+    for (sf::FloatRect* zone : {&zoneStatut_, &zoneHaut_, &zoneBas_, &zoneHistorique_})
+        miroir(*zone);
+    plateau_.x = taille_.x - plateau_.x - 8.f * cote_;
 }
 
 void EcranJeu::disposerModale() {
@@ -154,20 +166,39 @@ void EcranJeu::disposerModale() {
         if (fin) {
             boutonsModale_.push_back({Rejouer,
                                       {{mx, my - 56.f * s}, {lm, 46.f * s}},
-                                      "Rejouer",
+                                      ressources_.texte(Texte::Rejouer),
                                       true,
                                       false,
                                       StyleBouton::PapierPrincipal});
-            boutonsModale_.push_back(
-                {VoirPlateau, {{mx, my}, d}, "Voir le plateau", true, false, StyleBouton::Papier});
-            boutonsModale_.push_back(
-                {Menu, {{mx + demi + ecart, my}, d}, "Menu", true, false, StyleBouton::Papier});
+            boutonsModale_.push_back({VoirPlateau,
+                                      {{mx, my}, d},
+                                      ressources_.texte(Texte::VoirPlateau),
+                                      true,
+                                      false,
+                                      StyleBouton::Papier});
+            boutonsModale_.push_back({Menu,
+                                      {{mx + demi + ecart, my}, d},
+                                      ressources_.texte(Texte::Menu),
+                                      true,
+                                      false,
+                                      StyleBouton::Papier});
         } else {
-            boutonsModale_.push_back(
-                {Refuser, {{mx, my}, d}, "Continuer", true, false, StyleBouton::PapierPrincipal});
-            boutonsModale_.push_back(
-                {Confirmer, {{mx + demi + ecart, my}, d}, "Abandonner", true, false, StyleBouton::Papier});
+            boutonsModale_.push_back({Refuser,
+                                      {{mx, my}, d},
+                                      ressources_.texte(Texte::Continuer),
+                                      true,
+                                      false,
+                                      StyleBouton::PapierPrincipal});
+            boutonsModale_.push_back({Confirmer,
+                                      {{mx + demi + ecart, my}, d},
+                                      ressources_.texte(Texte::Abandonner),
+                                      true,
+                                      false,
+                                      StyleBouton::Papier});
         }
+        if (ressources_.droiteAGauche())
+            for (Bouton& b : boutonsModale_)
+                b.zone.position.x = 2.f * zoneModale_.getCenter().x - b.zone.position.x - b.zone.size.x;
     }
 }
 

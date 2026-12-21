@@ -26,6 +26,7 @@ endif()
 
 if(MSVC)
   add_compile_options(/W4 /utf-8)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
@@ -48,11 +49,14 @@ target_link_libraries(ia PUBLIC moteur Threads::Threads)
 
 add_library(interface STATIC
   src/interface/Application.cpp
+  src/interface/Arabe.cpp
   src/interface/Dessin.cpp
   src/interface/EcranJeu.cpp
   src/interface/EcranJeuDessin.cpp
   src/interface/EcranMenu.cpp
   src/interface/Fenetre.cpp
+  src/interface/Langue.cpp
+  src/interface/Preferences.cpp
   src/interface/Ressources.cpp)
 target_link_libraries(interface PUBLIC ia SFML::Graphics SFML::Window SFML::Audio SFML::System)
 target_compile_definitions(interface PRIVATE DOSSIER_ASSETS="${CMAKE_SOURCE_DIR}/assets")
@@ -87,3 +91,7 @@ endforeach()
 add_executable(test_interface tests/test_interface.cpp)
 target_link_libraries(test_interface PRIVATE interface)
 add_test(NAME interface COMMAND test_interface ${CMAKE_BINARY_DIR}/captures)
+
+add_executable(test_langues tests/test_langues.cpp)
+target_link_libraries(test_langues PRIVATE interface)
+add_test(NAME langues COMMAND test_langues ${CMAKE_BINARY_DIR}/captures_langues)

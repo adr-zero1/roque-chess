@@ -1,4 +1,5 @@
 #include "Dessin.h"
+#include "Arabe.h"
 #include <algorithm>
 #include <cmath>
 
@@ -27,17 +28,38 @@ void dessinerRect(sf::RenderTarget& cible, const sf::FloatRect& zone, float rayo
     cible.draw(forme);
 }
 
-void dessinerTexte(sf::RenderTarget& cible, const sf::Font& police, const std::string& utf8, float taille,
+namespace {
+
+unsigned taillePolice(float taille) {
+    return std::max(8u, static_cast<unsigned>(std::lround(taille)));
+}
+
+sf::Text composer(const Police& police, const std::u32string& chaine, unsigned pixels) {
+    if (contientArabe(chaine)) return sf::Text(police.arabe, mettreEnFormeArabe(chaine), pixels);
+    return sf::Text(police.latine, chaine, pixels);
+}
+
+std::u32string decoder(const std::string& utf8) {
+    return sf::String::fromUtf8(utf8.begin(), utf8.end()).toUtf32();
+}
+
+}
+
+float largeurTexte(const Police& police, const std::string& utf8, float taille) {
+    return composer(police, decoder(utf8), taillePolice(taille)).getLocalBounds().size.x;
+}
+
+void dessinerTexte(sf::RenderTarget& cible, const Police& police, const std::string& utf8, float taille,
                    sf::Vector2f position, sf::Color couleur, Aligne aligne, float largeurMax) {
-    const unsigned pixels = std::max(8u, static_cast<unsigned>(std::lround(taille)));
-    sf::String chaine = sf::String::fromUtf8(utf8.begin(), utf8.end());
-    sf::Text texte(police, chaine, pixels);
-    texte.setFillColor(couleur);
+    const unsigned pixels = taillePolice(taille);
+    std::u32string chaine = decoder(utf8);
+    sf::Text texte = composer(police, chaine, pixels);
     if (largeurMax > 0.f)
-        while (texte.getLocalBounds().size.x > largeurMax && chaine.getSize() > 1) {
-            chaine.erase(chaine.getSize() - 1);
-            texte.setString(chaine + sf::String(U'\u2026'));
+        while (texte.getLocalBounds().size.x > largeurMax && chaine.size() > 1) {
+            chaine.pop_back();
+            texte = composer(police, chaine + U'\u2026', pixels);
         }
+    texte.setFillColor(couleur);
     const auto bornes = texte.getLocalBounds();
     float x = position.x - bornes.position.x;
     if (aligne == Aligne::Centre) x -= bornes.size.x / 2.f;
@@ -79,7 +101,7 @@ void dessinerFeutre(sf::RenderTarget& cible, sf::Vector2f taille, const sf::Text
     cible.draw(surface, &grain);
 }
 
-void dessinerBouton(sf::RenderTarget& cible, const sf::Font& police, const Bouton& b, float taille,
+void dessinerBouton(sf::RenderTarget& cible, const Police& police, const Bouton& b, float taille,
                     float echelle, sf::Vector2f souris) {
     const bool survol = b.actif && b.zone.contains(souris);
     const float rayon = 6.f * echelle;

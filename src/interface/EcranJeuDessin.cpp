@@ -8,10 +8,6 @@ using namespace echecs;
 namespace {
 constexpr int kValeur[7] = {0, 1, 3, 3, 5, 9, 0};
 
-std::string nomCouleur(Couleur c) {
-    return c == Couleur::Blanc ? "Blancs" : "Noirs";
-}
-
 std::string formatTemps(double secondes) {
     char texte[16];
     if (secondes < 10.0) {
@@ -121,28 +117,40 @@ void EcranJeu::dessinerPlateau(sf::RenderTarget& cible) const {
         ressources_.dessinerPiece(cible, p.piece(selection_), souris_, cote_ * 1.08f, 255, 0.12f);
 }
 
+float EcranJeu::depuisDebut(const sf::FloatRect& zone, float distance) const {
+    return ressources_.droiteAGauche() ? zone.position.x + zone.size.x - distance
+                                       : zone.position.x + distance;
+}
+
 std::string EcranJeu::nomJoueur(Couleur c) const {
-    if (!config_.contreIA) return nomCouleur(c);
-    if (c == humain_) return "Vous";
-    static const char* const niveaux[] = {"facile", "moyen", "difficile"};
-    return std::string("Ordinateur (") + niveaux[static_cast<int>(config_.niveau)] + ")";
+    if (!config_.contreIA) return ressources_.texte(c == Couleur::Blanc ? Texte::Blancs : Texte::Noirs);
+    if (c == humain_) return ressources_.texte(Texte::Vous);
+    constexpr Texte noms[] = {Texte::OrdinateurFacile, Texte::OrdinateurMoyen, Texte::OrdinateurDifficile};
+    return ressources_.texte(noms[static_cast<int>(config_.niveau)]);
 }
 
 std::string EcranJeu::statut() const {
-    const Couleur c = partie_.position().trait();
-    if (partie_.terminee())
-        return partie_.gagnant() ? "Les " + nomCouleur(*partie_.gagnant()) + " gagnent" : "Partie nulle";
-    if (reflexion_.valid()) return "L'ordinateur joue…";
+    const auto choisir = [&](Couleur c, Texte blancs, Texte noirs) {
+        return ressources_.texte(c == Couleur::Blanc ? blancs : noirs);
+    };
+    if (partie_.terminee()) {
+        const auto g = partie_.gagnant();
+        return g ? choisir(*g, Texte::BlancsGagnent, Texte::NoirsGagnent)
+                 : ressources_.texte(Texte::PartieNulle);
+    }
+    if (reflexion_.valid()) return ressources_.texte(Texte::OrdinateurJoue);
     const bool echec = partie_.position().enEchec();
-    if (config_.contreIA) return echec ? "Échec ! À vous" : "À vous de jouer";
-    return (echec ? "Échec aux " : "Trait aux ") + nomCouleur(c);
+    if (config_.contreIA) return ressources_.texte(echec ? Texte::EchecAVous : Texte::AVous);
+    const Couleur c = partie_.position().trait();
+    return echec ? choisir(c, Texte::EchecBlancs, Texte::EchecNoirs)
+                 : choisir(c, Texte::TraitBlancs, Texte::TraitNoirs);
 }
 
 void EcranJeu::dessinerPanneau(sf::RenderTarget& cible) const {
     const bool echec = !partie_.terminee() && partie_.position().enEchec();
     dessinerTexte(cible, ressources_.titre(), statut(), 23.f * echelle_,
-                  {zoneStatut_.position.x, zoneStatut_.getCenter().y}, echec ? theme::alerte : theme::ivoire,
-                  Aligne::Gauche, zoneStatut_.size.x);
+                  {depuisDebut(zoneStatut_, 0.f), zoneStatut_.getCenter().y},
+                  echec ? theme::alerte : theme::ivoire, alignementDebut(), zoneStatut_.size.x);
     dessinerJoueur(cible, retourne_ ? Couleur::Blanc : Couleur::Noir, zoneHaut_);
     dessinerJoueur(cible, retourne_ ? Couleur::Noir : Couleur::Blanc, zoneBas_);
     dessinerHistorique(cible);
@@ -155,26 +163,26 @@ void EcranJeu::dessinerJoueur(sf::RenderTarget& cible, Couleur c, const sf::Floa
     const float s = echelle_;
     const bool actif = !partie_.terminee() && partie_.position().trait() == c;
     dessinerRect(cible, zone, 8.f * s, actif ? sf::Color(255, 255, 255, 30) : sf::Color(5, 14, 11, 70));
-    const float x = zone.position.x + 14.f * s, y = zone.position.y + 21.f * s, rayon = 7.5f * s;
+    const float y = zone.position.y + 21.f * s, rayon = 7.5f * s;
     sf::CircleShape pion(rayon, 36);
-    pion.setPosition({x, y - rayon});
+    pion.setPosition({depuisDebut(zone, 14.f * s + rayon) - rayon, y - rayon});
     pion.setFillColor(c == Couleur::Blanc ? theme::ivoire : sf::Color(26, 19, 17));
     pion.setOutlineThickness(std::max(1.f, 2.f * s));
     pion.setOutlineColor(actif ? theme::laiton : sf::Color(168, 184, 170, 110));
     cible.draw(pion);
 
     const float largeurTemps = config_.minutes ? 92.f * s : 0.f;
-    dessinerTexte(cible, ressources_.grasse(), nomJoueur(c), 16.f * s, {x + 26.f * s, y},
-                  actif ? theme::ivoire : theme::ivoireDoux, Aligne::Gauche,
+    dessinerTexte(cible, ressources_.grasse(), nomJoueur(c), 16.f * s, {depuisDebut(zone, 40.f * s), y},
+                  actif ? theme::ivoire : theme::ivoireDoux, alignementDebut(),
                   zone.size.x - 52.f * s - largeurTemps);
     if (config_.minutes) {
         const double t = temps_[indice(c)], seuil = std::min(20.0, config_.minutes * 12.0);
         dessinerTexte(cible, ressources_.grasse(), formatTemps(t), 25.f * s,
-                      {zone.position.x + zone.size.x - 14.f * s, y},
+                      {depuisDebut(zone, zone.size.x - 14.f * s), y},
                       t < seuil ? theme::alerte
                       : actif   ? theme::laitonClair
                                 : theme::ivoireDoux,
-                      Aligne::Droite);
+                      alignementFin());
     }
 
     std::vector<Piece> prises;
@@ -186,22 +194,23 @@ void EcranJeu::dessinerJoueur(sf::RenderTarget& cible, Couleur c, const sf::Floa
         const Piece p = partie_.position().piece(i);
         if (!p.vide()) avantage += (p.couleur == c ? 1 : -1) * kValeur[indice(p.type)];
     }
-    float px = x;
+    float distance = 14.f * s;
     const float py = zone.position.y + 47.f * s;
     if (!prises.empty()) {
         const float pas = std::min(16.f * s, (zone.size.x - 84.f * s) / prises.size());
-        dessinerRect(cible, {{x - 5.f * s, py - 13.f * s}, {pas * (prises.size() - 1) + 32.f * s, 26.f * s}},
-                     5.f * s, {150, 172, 152});
-        px += 11.f * s;
+        const float largeur = pas * (prises.size() - 1) + 32.f * s;
+        const float bord = depuisDebut(zone, 9.f * s) - (ressources_.droiteAGauche() ? largeur : 0.f);
+        dessinerRect(cible, {{bord, py - 13.f * s}, {largeur, 26.f * s}}, 5.f * s, {150, 172, 152});
+        distance += 11.f * s;
         for (const Piece& p : prises) {
-            ressources_.dessinerPiece(cible, p, {px, py}, 24.f * s);
-            px += pas;
+            ressources_.dessinerPiece(cible, p, {depuisDebut(zone, distance), py}, 24.f * s);
+            distance += pas;
         }
-        px += 8.f * s;
+        distance += 8.f * s;
     }
     if (avantage > 0)
-        dessinerTexte(cible, ressources_.grasse(), "+" + std::to_string(avantage), 14.f * s, {px, py},
-                      theme::laitonClair);
+        dessinerTexte(cible, ressources_.grasse(), "+" + std::to_string(avantage), 14.f * s,
+                      {depuisDebut(zone, distance), py}, theme::laitonClair, alignementDebut());
 }
 
 float EcranJeu::defilementMax() const {
@@ -218,7 +227,9 @@ void EcranJeu::dessinerHistorique(sf::RenderTarget& cible) const {
     dessinerOmbre(cible, z, 3.f * s, 12.f * s);
     dessinerRect(cible, z, 3.f * s, theme::papier);
 
-    const float x = z.position.x, colonnes[2] = {x + 0.17f * z.size.x, x + 0.58f * z.size.x};
+    const bool inverse = ressources_.droiteAGauche();
+    const float x = z.position.x,
+                colonnes[2] = {depuisDebut(z, 0.17f * z.size.x), depuisDebut(z, 0.58f * z.size.x)};
     sf::RectangleShape trait;
     const auto tracer = [&](sf::Vector2f position, sf::Vector2f dimension, sf::Color couleur) {
         trait.setPosition({std::round(position.x), std::round(position.y)});
@@ -228,10 +239,10 @@ void EcranJeu::dessinerHistorique(sf::RenderTarget& cible) const {
     };
     const float fin = std::max(1.f, std::round(s));
     const float yEntete = z.position.y + entete;
-    dessinerTexte(cible, ressources_.normale(), "Blancs", 14.f * s,
-                  {colonnes[0], z.position.y + entete * 0.54f}, theme::encreDouce);
-    dessinerTexte(cible, ressources_.normale(), "Noirs", 14.f * s,
-                  {colonnes[1], z.position.y + entete * 0.54f}, theme::encreDouce);
+    dessinerTexte(cible, ressources_.normale(), ressources_.texte(Texte::Blancs), 14.f * s,
+                  {colonnes[0], z.position.y + entete * 0.54f}, theme::encreDouce, alignementDebut());
+    dessinerTexte(cible, ressources_.normale(), ressources_.texte(Texte::Noirs), 14.f * s,
+                  {colonnes[1], z.position.y + entete * 0.54f}, theme::encreDouce, alignementDebut());
 
     const sf::View vueAvant = cible.getView();
     const sf::Vector2f debut{std::round(x), std::round(yEntete)};
@@ -249,12 +260,15 @@ void EcranJeu::dessinerHistorique(sf::RenderTarget& cible) const {
         if (y < z.position.y - h || y > z.position.y + z.size.y + h) continue;
         if (rang % 2 == 0 || i == 0)
             dessinerTexte(cible, ressources_.normale(), std::to_string(rang / 2 + 1), 14.f * s,
-                          {x + 0.12f * z.size.x, y}, theme::encreDouce, Aligne::Droite);
+                          {depuisDebut(z, 0.12f * z.size.x), y}, theme::encreDouce, alignementFin());
         const float cx = colonnes[rang % 2];
         if (i + 1 == coups.size())
-            dessinerRect(cible, {{cx - 8.f * s, y - 11.f * s}, {0.34f * z.size.x, 22.f * s}}, 3.f * s,
-                         {216, 170, 88, 130});
-        dessinerTexte(cible, ressources_.grasse(), coups[i].notation, 15.5f * s, {cx, y}, theme::encre);
+            dessinerRect(cible,
+                         {{inverse ? cx + 8.f * s - 0.34f * z.size.x : cx - 8.f * s, y - 11.f * s},
+                          {0.34f * z.size.x, 22.f * s}},
+                         3.f * s, {216, 170, 88, 130});
+        dessinerTexte(cible, ressources_.grasse(), traduireNotation(ressources_.langue(), coups[i].notation),
+                      15.5f * s, {cx, y}, theme::encre, alignementDebut());
     }
     cible.setView(vueAvant);
     tracer({x + 12.f * s, yEntete - fin}, {z.size.x - 24.f * s, fin * 1.5f}, {38, 43, 38, 130});
@@ -263,7 +277,8 @@ void EcranJeu::dessinerHistorique(sf::RenderTarget& cible) const {
         const float hauteur = z.size.y - entete - 12.f * s, contenu = max + z.size.y - entete;
         const float barre = std::max(18.f * s, hauteur * (z.size.y - entete) / contenu);
         dessinerRect(cible,
-                     {{x + z.size.x - 8.f * s, yEntete + 6.f * s + (hauteur - barre) * defilement_ / max},
+                     {{inverse ? x + 4.f * s : x + z.size.x - 8.f * s,
+                       yEntete + 6.f * s + (hauteur - barre) * defilement_ / max},
                       {4.f * s, barre}},
                      2.f * s, {38, 43, 38, 90});
     }
@@ -294,36 +309,34 @@ void EcranJeu::dessinerModale(sf::RenderTarget& cible) const {
 
     dessinerOmbre(cible, zoneModale_, 6.f * s, 26.f * s);
     dessinerRect(cible, zoneModale_, 6.f * s, theme::papier);
-    std::string titre, detail;
+    Texte titre = Texte::PartieNulle, detail = Texte::Mat;
     if (modale_ == Modale::Confirmation) {
-        titre = "Abandonner la partie ?";
-        detail = "La partie en cours sera perdue.";
+        titre = Texte::QuestionAbandon;
+        detail = Texte::DetailAbandon;
     } else {
         const auto g = partie_.gagnant();
-        if (!g)
-            titre = "Partie nulle";
-        else if (config_.contreIA)
-            titre = *g == humain_ ? "Vous avez gagné !" : "L'ordinateur gagne";
-        else
-            titre = "Les " + nomCouleur(*g) + " gagnent !";
+        if (g && config_.contreIA)
+            titre = *g == humain_ ? Texte::VousGagnez : Texte::OrdinateurGagne;
+        else if (g)
+            titre = *g == Couleur::Blanc ? Texte::BlancsGagnent : Texte::NoirsGagnent;
         switch (partie_.etat()) {
             case Etat::Mat:
-                detail = "Échec et mat";
+                detail = Texte::Mat;
                 break;
             case Etat::Pat:
-                detail = "Pat : aucun coup légal";
+                detail = Texte::Pat;
                 break;
             case Etat::Repetition:
-                detail = "Triple répétition de la position";
+                detail = Texte::Repetition;
                 break;
             case Etat::MaterielInsuffisant:
-                detail = "Matériel insuffisant pour mater";
+                detail = Texte::MaterielInsuffisant;
                 break;
             case Etat::Temps:
-                detail = "Temps écoulé";
+                detail = Texte::TempsEcoule;
                 break;
             case Etat::TempsNulle:
-                detail = "Temps écoulé, mais il ne reste qu'un roi en face";
+                detail = Texte::TempsNulle;
                 break;
             case Etat::EnCours:
                 break;
@@ -331,10 +344,10 @@ void EcranJeu::dessinerModale(sf::RenderTarget& cible) const {
     }
     const float cx = zoneModale_.getCenter().x, y = zoneModale_.position.y, l = zoneModale_.size.x - 32.f * s;
     const bool fin = modale_ == Modale::Fin;
-    dessinerTexte(cible, ressources_.titre(), titre, (fin ? 32.f : 25.f) * s,
+    dessinerTexte(cible, ressources_.titre(), ressources_.texte(titre), (fin ? 32.f : 25.f) * s,
                   {cx, y + (fin ? 54.f : 44.f) * s}, theme::encre, Aligne::Centre, l);
-    dessinerTexte(cible, ressources_.normale(), detail, 16.f * s, {cx, y + (fin ? 95.f : 82.f) * s},
-                  theme::encreDouce, Aligne::Centre, l);
+    dessinerTexte(cible, ressources_.normale(), ressources_.texte(detail), 16.f * s,
+                  {cx, y + (fin ? 95.f : 82.f) * s}, theme::encreDouce, Aligne::Centre, l);
     for (const Bouton& b : boutonsModale_)
         dessinerBouton(cible, ressources_.grasse(), b, 16.f * s, s, souris_);
 }

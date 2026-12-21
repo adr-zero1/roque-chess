@@ -13,10 +13,12 @@ public:
 
 private:
     void adapterTaille();
+    void afficherTitre();
     sf::Event convertir(sf::Event e) const;
 
     sf::RenderWindow fenetre_;
     float echelle_ = 1.f;
+    Langue langue_ = Langue::Francais;
     sf::Vector2u pixels_;
     std::unique_ptr<Application> application_;
     sf::Clock horloge_;

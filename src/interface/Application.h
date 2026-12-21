@@ -9,6 +9,8 @@ public:
     void mettreAJour(float secondes);
     void dessiner(sf::RenderTarget& cible);
     void definirDensite(float densite);
+    Langue langue() const { return ressources_.langue(); }
+    void definirLangue(Langue langue);
     sf::Image icone() const { return ressources_.icone(); }
     bool veutQuitter() const { return quitter_; }
 

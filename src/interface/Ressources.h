@@ -1,5 +1,7 @@
 #pragma once
 #include "../moteur/Types.h"
+#include "Dessin.h"
+#include "Langue.h"
 #include <SFML/Audio.hpp>
 #include <SFML/Graphics.hpp>
 #include <array>
@@ -12,9 +14,9 @@ class Ressources {
 public:
     Ressources();
 
-    const sf::Font& normale() const { return normale_; }
-    const sf::Font& grasse() const { return grasse_; }
-    const sf::Font& titre() const { return titre_; }
+    const Police& normale() const { return normale_; }
+    const Police& grasse() const { return grasse_; }
+    const Police& titre() const { return titre_; }
     const sf::Texture& feutre() const { return feutre_; }
     sf::Image icone() const;
 
@@ -26,11 +28,15 @@ public:
     void jouer(Son son);
     float densite() const { return densite_; }
     void definirDensite(float densite) { densite_ = densite; }
+    Langue langue() const { return langue_; }
+    void definirLangue(Langue langue) { langue_ = langue; }
+    bool droiteAGauche() const { return langue_ == Langue::Arabe; }
+    std::string texte(Texte cle) const { return traduire(langue_, cle); }
     bool muet() const { return muet_; }
     void basculerMuet() { muet_ = !muet_; }
 
 private:
-    sf::Font normale_, grasse_, titre_;
+    Police normale_, grasse_, titre_;
     std::array<std::array<sf::Texture, 6>, 2> pieces_;
     std::array<sf::Texture, 6> ombres_;
     sf::Texture boisClair_, boisSombre_, feutre_;
@@ -38,5 +44,6 @@ private:
     std::array<std::vector<sf::Sound>, 4> sons_;
     std::mt19937 alea_{std::random_device{}()};
     float densite_ = 1.f;
+    Langue langue_ = Langue::Francais;
     bool muet_ = false;
 };

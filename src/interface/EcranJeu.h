@@ -43,6 +43,7 @@ private:
     void nouvellePartie();
     void disposer();
     void disposerModale();
+    void refleter();
     Demande executer(int action);
     Demande demander(int action);
     int caseSous(sf::Vector2f point) const;
@@ -67,6 +68,9 @@ private:
     void dessinerHistorique(sf::RenderTarget& cible) const;
     void dessinerModale(sf::RenderTarget& cible) const;
     static echecs::Type typePromotion(int action);
+    Aligne alignementDebut() const { return ressources_.droiteAGauche() ? Aligne::Droite : Aligne::Gauche; }
+    Aligne alignementFin() const { return ressources_.droiteAGauche() ? Aligne::Gauche : Aligne::Droite; }
+    float depuisDebut(const sf::FloatRect& zone, float distance) const;
     std::string nomJoueur(echecs::Couleur c) const;
     std::string statut() const;
     float defilementMax() const;

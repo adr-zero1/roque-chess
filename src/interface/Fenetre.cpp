@@ -1,5 +1,6 @@
 #include "Fenetre.h"
 #include "Affichage.h"
+#include "Preferences.h"
 #include <algorithm>
 
 Fenetre::Fenetre() {
@@ -14,8 +15,16 @@ Fenetre::Fenetre() {
     centrerSurEcran(fenetre_.getNativeHandle(), {1180, 760});
     pixels_ = fenetre_.getSize();
     application_ = std::make_unique<Application>(pixels_);
+    langue_ = lireLangue();
+    application_->definirLangue(langue_);
+    afficherTitre();
     fenetre_.setIcon(application_->icone());
     adapterTaille();
+}
+
+void Fenetre::afficherTitre() {
+    const std::string titre = traduire(langue_, Texte::Titre);
+    fenetre_.setTitle(sf::String::fromUtf8(titre.begin(), titre.end()));
 }
 
 void Fenetre::adapterTaille() {
@@ -48,6 +57,11 @@ void Fenetre::uneImage() {
     if (application_->veutQuitter()) {
         fenetre_.close();
         return;
+    }
+    if (application_->langue() != langue_) {
+        langue_ = application_->langue();
+        afficherTitre();
+        enregistrerLangue(langue_);
     }
     adapterTaille();
     application_->mettreAJour(horloge_.restart().asSeconds());

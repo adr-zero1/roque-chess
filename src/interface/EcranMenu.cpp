@@ -23,6 +23,9 @@ enum Action {
     PremiereCadence,
     DeuxiemeCadence,
     TroisiemeCadence,
+    Francais,
+    Anglais,
+    Arabe,
     Jouer,
     BasculerSon,
     Quitter
@@ -42,9 +45,9 @@ int categorie(int minutes) {
     return minutes == 0 ? -1 : minutes < 3 ? 0 : minutes < 10 ? 1 : 2;
 }
 
-std::string nomCadence(Cadence c) {
-    const std::string minutes = std::to_string(c.minutes);
-    return c.increment ? minutes + " | " + std::to_string(c.increment) : minutes + " min";
+std::string nomCadence(Langue langue, Cadence c) {
+    if (!c.increment) return nomMinutes(langue, c.minutes);
+    return std::to_string(c.minutes) + " | " + std::to_string(c.increment);
 }
 }
 
@@ -67,6 +70,18 @@ void EcranMenu::disposer() {
         std::round(largeurPlateau_ > 0.f ? taille_.x - marge - largeur : (taille_.x - largeur) / 2.f);
     float y = std::round(std::max(12.f * s, (taille_.y - hauteur) / 2.f));
     titre_ = {x, y + 34.f * s};
+    const float bord = 4.f * s, lLangue = 56.f * s;
+    const sf::FloatRect piste{{x + largeur - 3.f * lLangue - 2.f * bord, titre_.y - 20.f * s},
+                              {3.f * lLangue + 2.f * bord, 40.f * s}};
+    pistes_.push_back(piste);
+    static const char* const noms[kNombreLangues] = {"FR", "EN", "عربي"};
+    for (int i = 0; i < kNombreLangues; ++i)
+        boutons_.push_back({Francais + i,
+                            {piste.position + sf::Vector2f{bord + i * lLangue, bord}, {lLangue, 32.f * s}},
+                            noms[i],
+                            true,
+                            static_cast<int>(ressources_.langue()) == i,
+                            StyleBouton::Segment});
     y += 104.f * s;
 
     const auto rangee = [&](const std::string& nom,
@@ -77,7 +92,6 @@ void EcranMenu::disposer() {
             etiquettes_.push_back({nom, {x, y}});
             y += 17.f * s;
         }
-        const float bord = 4.f * s;
         pistes_.push_back({{x, y}, {largeur, 46.f * s}});
         const float l = (largeur - 2.f * bord) / choix.size();
         for (std::size_t i = 0; i < choix.size(); ++i) {
@@ -91,44 +105,66 @@ void EcranMenu::disposer() {
         }
         y += 76.f * s;
     };
-    rangee("Adversaire",
-           {{ContreIA, "Ordinateur", config_.contreIA}, {DeuxJoueurs, "2 joueurs", !config_.contreIA}});
+    rangee(ressources_.texte(Texte::Adversaire),
+           {{ContreIA, ressources_.texte(Texte::Ordinateur), config_.contreIA},
+            {DeuxJoueurs, ressources_.texte(Texte::DeuxJoueurs), !config_.contreIA}});
     if (config_.contreIA) {
-        rangee("Niveau", {{Facile, "Facile", config_.niveau == Niveau::Facile},
-                          {Moyen, "Moyen", config_.niveau == Niveau::Moyen},
-                          {Difficile, "Difficile", config_.niveau == Niveau::Difficile}});
-        rangee("Vous jouez", {{Blancs, "Blancs", config_.couleur == ChoixCouleur::Blancs},
-                              {Noirs, "Noirs", config_.couleur == ChoixCouleur::Noirs},
-                              {Hasard, "Au hasard", config_.couleur == ChoixCouleur::Hasard}});
+        rangee(ressources_.texte(Texte::Niveau),
+               {{Facile, ressources_.texte(Texte::Facile), config_.niveau == Niveau::Facile},
+                {Moyen, ressources_.texte(Texte::Moyen), config_.niveau == Niveau::Moyen},
+                {Difficile, ressources_.texte(Texte::Difficile), config_.niveau == Niveau::Difficile}});
+        rangee(ressources_.texte(Texte::VousJouez),
+               {{Blancs, ressources_.texte(Texte::Blancs), config_.couleur == ChoixCouleur::Blancs},
+                {Noirs, ressources_.texte(Texte::Noirs), config_.couleur == ChoixCouleur::Noirs},
+                {Hasard, ressources_.texte(Texte::AuHasard), config_.couleur == ChoixCouleur::Hasard}});
     }
     const int groupe = categorie(config_.minutes);
-    rangee("Cadence", {{SansLimite, "Sans limite", groupe < 0},
-                       {Bullet, "Bullet", groupe == 0},
-                       {Blitz, "Blitz", groupe == 1},
-                       {Rapide, "Rapide", groupe == 2}});
+    rangee(ressources_.texte(Texte::Cadence), {{SansLimite, ressources_.texte(Texte::SansLimite), groupe < 0},
+                                               {Bullet, ressources_.texte(Texte::Bullet), groupe == 0},
+                                               {Blitz, ressources_.texte(Texte::Blitz), groupe == 1},
+                                               {Rapide, ressources_.texte(Texte::Rapide), groupe == 2}});
     if (groupe >= 0) {
         std::vector<std::tuple<int, std::string, bool>> choix;
         for (int i = 0; i < 3; ++i) {
             const Cadence c = kCadences[groupe][i];
-            choix.push_back({PremiereCadence + i, nomCadence(c),
+            choix.push_back({PremiereCadence + i, nomCadence(ressources_.langue(), c),
                              c.minutes == config_.minutes && c.increment == config_.increment});
         }
         rangee("", choix);
     }
-    boutons_.push_back({Jouer, {{x, y}, {largeur, 56.f * s}}, "Jouer", true, false, StyleBouton::Principal});
+    boutons_.push_back({Jouer,
+                        {{x, y}, {largeur, 56.f * s}},
+                        ressources_.texte(Texte::Jouer),
+                        true,
+                        false,
+                        StyleBouton::Principal});
     y += 66.f * s;
     boutons_.push_back({BasculerSon,
                         {{x, y}, {largeur / 2.f, 38.f * s}},
-                        ressources_.muet() ? "Son coupé" : "Son activé",
+                        ressources_.texte(ressources_.muet() ? Texte::SonCoupe : Texte::SonActive),
                         true,
                         false,
                         StyleBouton::Texte});
     boutons_.push_back({Quitter,
                         {{x + largeur / 2.f, y}, {largeur / 2.f, 38.f * s}},
-                        "Quitter",
+                        ressources_.texte(Texte::Quitter),
                         true,
                         false,
                         StyleBouton::Texte});
+    if (ressources_.droiteAGauche()) refleter();
+}
+
+void EcranMenu::refleter() {
+    const auto miroir = [&](sf::FloatRect& zone) {
+        zone.position.x = taille_.x - zone.position.x - zone.size.x;
+    };
+    for (Bouton& b : boutons_)
+        miroir(b.zone);
+    for (sf::FloatRect& piste : pistes_)
+        miroir(piste);
+    for (auto& [nom, position] : etiquettes_)
+        position.x = taille_.x - position.x;
+    titre_.x = taille_.x - titre_.x;
 }
 
 EcranMenu::Demande EcranMenu::executer(int action) {
@@ -174,6 +210,11 @@ EcranMenu::Demande EcranMenu::executer(int action) {
         case TroisiemeCadence:
             choisirCadence(kCadences[categorie(config_.minutes)][action - PremiereCadence]);
             break;
+        case Francais:
+        case Anglais:
+        case Arabe:
+            ressources_.definirLangue(static_cast<Langue>(action - Francais));
+            break;
         case BasculerSon:
             ressources_.basculerMuet();
             break;
@@ -216,7 +257,8 @@ void EcranMenu::dessinerPlateau(sf::RenderTarget& cible) const {
     const float cote = std::floor(std::min(largeurPlateau_ - marge, taille_.y - 2.f * marge) / kCases),
                 cadre = std::round(cote * kEpaisseur);
     const float bloc = 8.f * cote + 2.f * cadre;
-    const sf::Vector2f origine{std::round((largeurPlateau_ + marge - bloc) / 2.f) + cadre,
+    const float gauche = std::round((largeurPlateau_ + marge - bloc) / 2.f);
+    const sf::Vector2f origine{(ressources_.droiteAGauche() ? taille_.x - gauche - bloc : gauche) + cadre,
                                std::round((taille_.y - bloc) / 2.f) + cadre};
     ressources_.dessinerCadre(
         cible, {origine - sf::Vector2f{cadre, cadre}, {8.f * cote + 2.f * cadre, 8.f * cote + 2.f * cadre}},
@@ -233,10 +275,12 @@ void EcranMenu::dessinerPlateau(sf::RenderTarget& cible) const {
 
 void EcranMenu::dessiner(sf::RenderTarget& cible) const {
     const float s = echelle_;
+    const Aligne debut = ressources_.droiteAGauche() ? Aligne::Droite : Aligne::Gauche;
     if (largeurPlateau_ > 0.f) dessinerPlateau(cible);
-    dessinerTexte(cible, ressources_.titre(), "Échecs", 62.f * s, titre_, theme::ivoire);
+    dessinerTexte(cible, ressources_.titre(), ressources_.texte(Texte::Titre), 62.f * s, titre_,
+                  theme::ivoire, debut);
     for (const auto& [nom, position] : etiquettes_)
-        dessinerTexte(cible, ressources_.normale(), nom, 15.f * s, position, theme::ivoireDoux);
+        dessinerTexte(cible, ressources_.normale(), nom, 15.f * s, position, theme::ivoireDoux, debut);
     for (const sf::FloatRect& piste : pistes_)
         dessinerRect(cible, piste, 9.f * s, {5, 14, 11, 130});
     for (const Bouton& b : boutons_)

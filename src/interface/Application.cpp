@@ -12,6 +12,12 @@ void Application::definirDensite(float densite) {
     if (jeu_) jeu_->redimensionner(taille_);
 }
 
+void Application::definirLangue(Langue langue) {
+    ressources_.definirLangue(langue);
+    menu_.redimensionner(taille_);
+    if (jeu_) jeu_->redimensionner(taille_);
+}
+
 void Application::demarrer(const Configuration& config, const echecs::Position& depart) {
     jeu_.reset();
     jeu_ = std::make_unique<EcranJeu>(ressources_, config, taille_, depart);
@@ -27,6 +33,10 @@ void Application::traiter(const sf::Event& e) {
         taille_ = sf::Vector2f(r->size);
         menu_.redimensionner(taille_);
         if (jeu_) jeu_->redimensionner(taille_);
+        return;
+    }
+    if (const auto* k = e.getIf<sf::Event::KeyPressed>(); k && k->code == sf::Keyboard::Key::L) {
+        definirLangue(langueSuivante(ressources_.langue()));
         return;
     }
     if (jeu_) {

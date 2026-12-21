@@ -1,9 +1,9 @@
 #include "Ressources.h"
-#include "Dessin.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -54,18 +54,19 @@ sf::SoundBuffer melanger(const std::filesystem::path& dossier, const std::vector
 
 Ressources::Ressources() {
     const auto dossier = dossierAssets();
-    const auto police = [&](sf::Font& f, const char* nom) {
-        if (!f.openFromFile(dossier / "polices" / nom))
-            throw std::runtime_error(std::string("Police illisible : ") + nom);
+    const auto police = [&](Police& p, const char* latine, const char* arabe) {
+        for (const auto& [fonte, nom] : {std::pair{&p.latine, latine}, std::pair{&p.arabe, arabe}})
+            if (!fonte->openFromFile(dossier / "polices" / nom))
+                throw std::runtime_error(std::string("Police illisible : ") + nom);
     };
     const auto image = [&](sf::Texture& t, const std::string& nom, bool reduite) {
         if (!t.loadFromFile(dossier / nom)) throw std::runtime_error("Image illisible : " + nom);
         t.setSmooth(true);
         if (reduite) (void)t.generateMipmap();
     };
-    police(normale_, "Lato-Regular.ttf");
-    police(grasse_, "Lato-Bold.ttf");
-    police(titre_, "Marcellus-Regular.ttf");
+    police(normale_, "Lato-Regular.ttf", "Almarai-Regular.ttf");
+    police(grasse_, "Lato-Bold.ttf", "Almarai-Bold.ttf");
+    police(titre_, "Marcellus-Regular.ttf", "Amiri-Regular.ttf");
 
     const std::string couleurs = "wb", types = "PNBRQK";
     for (int t = 0; t < 6; ++t) {
